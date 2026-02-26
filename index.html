@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Catch the Fun</title>
+  <style>
+    body{
+      background:#e3f2fd;
+      text-align:center;
+      font-family:Comic Sans MS, Arial;
+    }
+    canvas{
+      border:3px solid #000;
+      background:#fff;
+      border-radius:12px;
+      margin-top:10px;
+    }
+    button{
+      padding:8px 16px;
+      font-size:16px;
+      border:none;
+      border-radius:8px;
+      background:#ff9800;
+      color:#fff;
+      cursor:pointer;
+      margin:4px;
+    }
+    button:disabled{background:#aaa;}
+    #panel{margin-top:10px;font-size:15px;}
+    #shop{
+      display:none;
+      background:#fff;
+      border:3px solid #2196f3;
+      width:300px;
+      margin:10px auto;
+      padding:10px;
+      border-radius:12px;
+    }
+    #wheel{
+      width:160px;height:160px;
+      border-radius:50%;
+      border:6px solid #333;
+      margin:10px auto;
+      background:conic-gradient(
+        gold 0deg 216deg,
+        lightgreen 216deg 252deg,
+        lightblue 252deg 288deg,
+        pink 288deg 360deg
+      );
+      transition:transform 3s ease-out;
+    }
+    #pointer{
+      width:0;height:0;
+      border-left:10px solid transparent;
+      border-right:10px solid transparent;
+      border-bottom:18px solid red;
+      margin:0 auto;
+    }
+    #gameOver{display:none;margin-top:15px;}
+  </style>
+</head>
+
+<body>
+
+<h2>🧸 Catch the Teddy 🧸</h2>
+
+<div id="panel">
+  ❤️ Lives: <span id="lives">3</span> |
+  ⭐ Score: <span id="score">0</span> |
+  🏆 High: <span id="high">0</span> |
+  ⏱️ Time: <span id="time">30</span>s |
+  🪙 Coins: <span id="coins">0</span>
+</div>
+
+<button id="startBtn">▶ START</button>
+<button onclick="openShop()">🎡 SHOP</button>
+
+<canvas id="game" width="300" height="400"></canvas>
+
+<!-- SHOP -->
+<div id="shop">
+  <h3>Lucky Spin (24h)</h3>
+  <div id="pointer"></div>
+  <div id="wheel"></div>
+  <button id="spinBtn" onclick="spin()">SPIN</button>
+  <p id="spinInfo"></p>
+  <p id="spinResult"></p>
+  <button onclick="closeShop()">Close</button>
+</div>
+
+<!-- GAME OVER -->
+<div id="gameOver">
+  <h3>💥 Game Over</h3>
+  <p>Final Score: <span id="finalScore">0</span></p>
+  <p><b>Presented by<br>Yuvaan Gift Gallery & Toys, Palwal</b></p>
+  <button onclick="startGame()">🔄 Restart</button>
+</div>
+
+<script>
+/* STORAGE */
+let coins = +localStorage.getItem("coins") || 0;
+let highScore = +localStorage.getItem("high") || 0;
+document.getElementById("coins").innerText = coins;
+document.getElementById("high").innerText = highScore;
+
+/* IMAGES */
+const items=[
+ {img:"teddy.png",type:"good",coins:2},
+ {img:"gift.png", type:"good",coins:3},
+ {img:"toy.png",  type:"good",coins:4},
+ {img:"bomb.png", type:"bomb"},
+ {img:"time.png", type:"time"}
+];
+const images=items.map(i=>{let im=new Image();im.src=i.img;return im;});
+
+/* CANVAS */
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+/* VARIABLES */
+let itemX,itemY,currentItem;
+let basketX=110;
+let score=0,lives=3,timeLeft=30,speed=2;
+let gameRunning=false,timer=null,timeCounter=0;
+
+/* CONTROLS */
+canvas.addEventListener("mousemove",e=>{
+ const r=canvas.getBoundingClientRect();
+ basketX=e.clientX-r.left-40;
+});
+
+/* DRAW */
+function drawBasket(){
+ ctx.fillStyle="#4CAF50";
+ ctx.fillRect(basketX,360,80,20);
+}
+
+/* NEW ITEM */
+function newItem(){
+ itemY=0;
+ itemX=Math.random()*260;
+ if(timeCounter>=10){currentItem=4; timeCounter=0;}
+ else currentItem=Math.random()<0.2?3:Math.floor(Math.random()*3);
+}
+
+/* GAME LOOP */
+function update(){
+ if(!gameRunning) return;
+ ctx.clearRect(0,0,300,400);
+ ctx.drawImage(images[currentItem],itemX,itemY,40,40);
+ drawBasket();
+ itemY+=speed;
+
+ if(itemY>330 && itemX+40>basketX && itemX<basketX+80){
+   if(items[currentItem].type==="bomb"){
+     lives--;
+     document.getElementById("lives").innerText=lives;
+     if(lives<=0){ endGame(); return; }
+     newItem(); return;
+   }
+   if(items[currentItem].type==="time"){
+     timeLeft+=5;
+     document.getElementById("time").innerText=timeLeft;
+     newItem(); return;
+   }
+   score++;
+   coins+=items[currentItem].coins;
+   if(score>highScore){
+     highScore=score;
+     localStorage.setItem("high",highScore);
+     document.getElementById("high").innerText=highScore;
+   }
+   localStorage.setItem("coins",coins);
+   document.getElementById("score").innerText=score;
+   document.getElementById("coins").innerText=coins;
+   if(speed<6) speed+=0.2;
+   newItem();
+ }
+ if(itemY>400) newItem();
+ requestAnimationFrame(update);
+}
+
+/* TIMER */
+function startTimer(){
+ timer=setInterval(()=>{
+  timeLeft--; timeCounter++;
+  document.getElementById("time").innerText=timeLeft;
+  if(timeLeft<=0) endGame();
+ },1000);
+}
+
+/* START / END */
+function startGame(){
+ score=0; lives=3; timeLeft=30; speed=2; timeCounter=0;
+ basketX=110;
+ gameRunning=true;
+ document.getElementById("lives").innerText=lives;
+ document.getElementById("score").innerText=score;
+ document.getElementById("time").innerText=timeLeft;
+ document.getElementById("gameOver").style.display="none";
+ document.getElementById("startBtn").style.display="none";
+ clearInterval(timer);
+ newItem(); startTimer(); update();
+}
+function endGame(){
+ gameRunning=false;
+ clearInterval(timer);
+ document.getElementById("finalScore").innerText=score;
+ document.getElementById("gameOver").style.display="block";
+ document.getElementById("startBtn").style.display="inline-block";
+}
+
+/* SHOP */
+function openShop(){document.getElementById("shop").style.display="block";checkSpin();}
+function closeShop(){document.getElementById("shop").style.display="none";}
+
+/* SPIN 24H */
+function checkSpin(){
+ const last=localStorage.getItem("lastSpin");
+ const now=Date.now();
+ document.getElementById("spinBtn").disabled = last && now-last<86400000;
+}
+function spin(){
+ const wheel=document.getElementById("wheel");
+ wheel.style.transform=`rotate(${360*5+Math.random()*360}deg)`;
+ localStorage.setItem("lastSpin",Date.now());
+ setTimeout(()=>{
+  const r=Math.random()*100;
+  let msg="";
+  if(r<60) msg="🎟️ ₹50 Shop Coupon";
+  else if(r<70){coins+=50; msg="🪙 +50 Coins";}
+  else if(r<80){coins+=20; msg="🪙 +20 Coins";}
+  else msg="😅 Better luck next time";
+  localStorage.setItem("coins",coins);
+  document.getElementById("coins").innerText=coins;
+  document.getElementById("spinResult").innerText=msg;
+  checkSpin();
+ },3000);
+}
+
+document.getElementById("startBtn").onclick=startGame;
+</script>
+
+</body>
+</html>
